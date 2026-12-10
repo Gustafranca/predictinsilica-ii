@@ -1,22 +1,14 @@
 repos:
-- repo: https://github.com/pre-commit/pre-commit-hooks
-  rev: "v5.0.0"
-  hooks:
-  -   id: check-docstring-first
-  -   id: check-added-large-files
-      args: ['--maxkb=10000']
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-added-large-files
+        args: ["--maxkb=10000"]
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
 
-# -   repo: local
-#     hooks:
-#     -   id: qmd-hook
-#         name: qmd-hook
-#         entry: python3 qmd_hook.py
-#         language: python
-#         files: .*
-
-
-- repo: https://github.com/PyCQA/flake8
-  rev: 7.1.1
-  hooks:
-  -   id: flake8
-      args: ['--ignore=E129,W504']
+  - repo: https://github.com/PyCQA/flake8
+    rev: 7.1.1
+    hooks:
+      - id: flake8
+        args: ["--max-line-length=100"]

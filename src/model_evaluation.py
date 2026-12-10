@@ -1,34 +1,45 @@
-"""model evaluation"""
-import pandas as pd
-from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_squared_error, r2_score
+"""Stage 5: score the model on the test period and write metrics for DVC."""
+import json
+from pathlib import Path
+
 import joblib
+import numpy as np
+import pandas as pd
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+
+from utils.dvc.params import load_params
 
 
-def load_data(features_path, target_path):
-    """Carrega os dados de features e o target."""
-    features = pd.read_csv(features_path)
-    target = pd.read_csv(target_path)
-    return features, target
+def regression_metrics(y_true, y_pred) -> dict:
+    """MAE, RMSE and R2 rounded for readable diffs in `dvc metrics show`."""
+    return {
+        "mae": round(float(mean_absolute_error(y_true, y_pred)), 4),
+        "rmse": round(float(np.sqrt(mean_squared_error(y_true, y_pred))), 4),
+        "r2": round(float(r2_score(y_true, y_pred)), 4),
+    }
 
 
-def evaluate_model(features, target):
-    """Avalia o modelo usando métricas apropriadas."""
-    model = joblib.load("models/linear_regression_model.pkl")
-    predictions = model.predict(features)
-    mse = mean_squared_error(target, predictions)
-    r2 = r2_score(target, predictions)
+def main() -> None:
+    params = load_params()
+    paths = params["paths"]
+    features, target = params["features"], params["target"]
 
-    print(f"Mean Squared Error: {mse}")
-    print(f"R^2 Score: {r2}")
+    train = pd.read_csv(paths["train_features"])
+    test = pd.read_csv(paths["test_features"])
+    model = joblib.load(paths["model"])
 
+    metrics = {
+        "model": regression_metrics(test[target], model.predict(test[features])),
+        # Always predicting the training mean: the model must beat this.
+        "baseline_mean": regression_metrics(
+            test[target], np.full(len(test), train[target].mean())
+        ),
+        "n_test": int(len(test)),
+    }
 
-def main():
-    """evaluation"""
-    features_path = "data/interim/train_features.csv"
-    target_path = "data/interim/train_target.csv"
-    features, target = load_data(features_path, target_path)
-    evaluate_model(features, target)
+    Path(paths["metrics"]).parent.mkdir(parents=True, exist_ok=True)
+    Path(paths["metrics"]).write_text(json.dumps(metrics, indent=2))
+    print(json.dumps(metrics, indent=2))
 
 
 if __name__ == "__main__":

@@ -1,37 +1,35 @@
-"""Modelingusing linear regression algorithm"""
+"""Stage 4: train the regression model configured in params.yaml."""
+from pathlib import Path
+
+import joblib
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import LinearRegression
-from sklearn.metrics import mean_squared_error, r2_score
+
+from utils.dvc.params import load_params
 
 
-def main():
-    """Using features to train"""
-    data = pd.read_csv("data/processed/Cleaned_MiningProcess.csv")
-    cols_features = [
-        "% Silica Feed",
-        "Amina Flow",
-        "Ore Pulp pH",
-        "Flotation Column 01 Air Flow",
-        "Flotation Column 02 Air Flow",
-        "Flotation Column 03 Air Flow",
-    ]
-    target = "% Silica Concentrate"
+def make_model(model_cfg: dict):
+    """Build an unfitted estimator from the ``model`` section of params."""
+    kind = model_cfg.get("type", "linear_regression")
+    if kind == "linear_regression":
+        return LinearRegression()
+    if kind == "random_forest":
+        return RandomForestRegressor(**model_cfg.get("random_forest", {}))
+    raise ValueError(f"Unknown model type: {kind}")
 
-    X = data[cols_features]
-    y = data[target]
 
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.2, random_state=42
-    )
-    model = LinearRegression()
-    model.fit(X_train, y_train)
-    y_pred = model.predict(X_test)
-    mse = mean_squared_error(y_test, y_pred)
-    r2 = r2_score(y_test, y_pred)
+def main() -> None:
+    params = load_params()
+    paths = params["paths"]
 
-    print(f"Mean Squared Error: {mse}")
-    print(f"R^2 Score: {r2}")
+    train = pd.read_csv(paths["train_features"])
+    model = make_model(params["model"])
+    model.fit(train[params["features"]], train[params["target"]])
+
+    Path(paths["model"]).parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, paths["model"])
+    print(f"Trained {type(model).__name__} -> {paths['model']}")
 
 
 if __name__ == "__main__":
