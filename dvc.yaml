@@ -1,59 +1,67 @@
 stages:
-  # data_load:
-  #   cmd: python3 src/data_loading.py
-  #   deps:
-  #   - data/raw/MiningProcess_Flotation_Plant_Database.csv
-  #   outs:
-  #   - data/interim/MiningProcess_Flotation_Plant_Database.csv
-
-  data_clean:
-    cmd: python3 src/data_cleaning.py
+  data_cleaning:
+    cmd: python src/data_cleaning.py
     deps:
-    - data/processed/MiningProcess_Flotation_Plant_Database_processed.csv
-    params: 
-    - data_clean
+      - src/data_cleaning.py
+      - src/utils
+      - data/raw/MiningProcess_Flotation_Plant_Database.csv
+    params:
+      - features
+      - data_cleaning
     outs:
-    - data/processed/Cleaned_MiningProcess.csv
-
+      - data/processed/cleaned.csv
 
   data_split:
-    cmd: python3 src/data_split.py
-    deps: 
-    - data/processed/Cleaned_MiningProcess.csv
+    cmd: python src/data_split.py
+    deps:
+      - src/data_split.py
+      - data/processed/cleaned.csv
     params:
-    - data_split
+      - data_split
     outs:
-    - data/interim/train_MiningProcess.csv
-    - data/interim/test_MiningProcess.csv
+      - data/interim/train.csv
+      - data/interim/test.csv
 
   feature_selection:
-    cmd: python3 src/feature_selection.py
+    cmd: python src/feature_selection.py
     deps:
-    - data/interim/train_MiningProcess.csv
-    - data/interim/test_MiningProcess.csv
+      - src/feature_selection.py
+      - data/interim/train.csv
+      - data/interim/test.csv
+    params:
+      - features
+      - target
     outs:
-    - data/interim/train_features.csv
-    - data/interim/test_features.csv
-    
+      - data/interim/train_features.csv
+      - data/interim/test_features.csv
+      - models/scaler.pkl
+
   model_training:
-    cmd: python3 src/model_training.py
+    cmd: python src/model_training.py
     deps:
-    - data/interim/train_features.csv
+      - src/model_training.py
+      - data/interim/train_features.csv
+    params:
+      - model
     outs:
-    - models/trained_model.pkl
+      - models/model.pkl
 
   model_evaluation:
-    cmd: python3 src/model_evaluation.py
+    cmd: python src/model_evaluation.py
     deps:
-    - models/trained_model.pkl
-    - data/interim/test_features.csv
-    outs:
-    - metrics/evaluation_metrics.json
+      - src/model_evaluation.py
+      - models/model.pkl
+      - data/interim/train_features.csv
+      - data/interim/test_features.csv
+    metrics:
+      - metrics/metrics.json:
+          cache: false
 
   prediction:
-    cmd: python3 src/prediction.py
+    cmd: python src/prediction.py
     deps:
-    - models/trained_model.pkl
-    - data/interim/test_features.csv
+      - src/prediction.py
+      - models/model.pkl
+      - data/interim/test_features.csv
     outs:
-    - results/predictions.csv
+      - results/predictions.csv

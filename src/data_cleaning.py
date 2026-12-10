@@ -1,25 +1,26 @@
-"""This func cleans the data unsing the module data.preprocessing
-"""
-import yaml
+"""Stage 1: read the raw CSV, fix types, average per hour and drop outliers."""
 from utils.data.preprocessing import (
-    read_data_frame,
-    pre_process_df,
-    removing_outliers,
-    save_data,
+    coerce_numeric,
+    read_raw,
+    remove_outliers,
+    resample,
+    save_csv,
 )
+from utils.dvc.params import load_params
 
 
-def main():
-    """Cleans and preprocess raw data and save it in processed"""
-    with open("params.yaml", "r") as file:
-        params = yaml.safe_load(file)
-    df_mining_process_flotation_plant_database = read_data_frame(
-        params["data_cleaning"]["raw_data_path"]
-    )
-    df_processed = pre_process_df(df_mining_process_flotation_plant_database)
-    df_removed_outliers = removing_outliers(df_processed)
-    save_data(df_removed_outliers,
-              params["data_cleaning"]["processed_data_path"])
+def main() -> None:
+    params = load_params()
+    cfg = params["data_cleaning"]
+
+    df = read_raw(params["paths"]["raw"])
+    df = coerce_numeric(df)
+    df = resample(df, cfg.get("resample"))
+    if cfg.get("remove_outliers", True):
+        df = remove_outliers(df, params["features"], cfg.get("iqr_factor", 1.5))
+
+    save_csv(df, params["paths"]["clean"])
+    print(f"Cleaned data: {len(df)} rows -> {params['paths']['clean']}")
 
 
 if __name__ == "__main__":

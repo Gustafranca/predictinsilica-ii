@@ -1,17 +1,19 @@
-share/
-notebooks/
-Lib/
-# Python venv
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
 env/
-# Datasets
-*.csv
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Pipeline outputs (rebuilt with `dvc repro`)
+/models/
+/results/
+/logs/
+
+# Local data (see README: download from Kaggle into data/raw/)
 *.xlsx
 *.xls
 *.db
 *.parquet
-*.html
-*.json
-*.txt
-
-# images
-*.png

@@ -1,66 +1,48 @@
-"""
-This script performs feature engineering on training and test datasets.
-Functions:
-    feature_engineering(data: pd.DataFrame) -> pd.DataFrame:
-    Executes feature engineering on the given data by scaling numeric columns.
-    main():
-        Main function that configures logging, loads parameters, loads data,
-        applies feature engineering, and saves the processed data.
-Usage:
-Run this script as the main module to execute the feature engineering process
-    on the training and test datasets specified in the parameters file.
-    None
+"""Stage 3: keep the configured features and scale them.
 
-Returns:
-    _type_: _description_
+The scaler is fitted on the training set only and reused on the test set, so
+no information from the test period reaches the model.
 """
+from pathlib import Path
+
+import joblib
 import pandas as pd
-import logging
-import yaml
 from sklearn.preprocessing import StandardScaler
-from utils.dvc.params import get_params
-from utils.dvc.dvclogging import configure_logging
-from utils.data.preprocessing import save_data, check_data_load
+
+from utils.data.preprocessing import save_csv
+from utils.dvc.params import load_params
 
 
-def feature_engineering(data):
-    """Executa a engenharia de características nos dados."""
-    with open("params.yaml", "r") as file:
-        params = yaml.safe_load(file)
-    scaler = StandardScaler()
-    numeric_cols = [
-        "% Silica Feed",
-        "Amina Flow",
-        "Ore Pulp pH",
-        "Flotation Column 01 Air Flow",
-        "Flotation Column 02 Air Flow",
-        "Flotation Column 03 Air Flow",
-    ]
+def build_features(
+    train: pd.DataFrame, test: pd.DataFrame, features: list[str], target: str
+) -> tuple[pd.DataFrame, pd.DataFrame, StandardScaler]:
+    """Return scaled train/test frames (date, features, target) and the scaler."""
+    scaler = StandardScaler().fit(train[features])
 
-    data[numeric_cols] = scaler.fit_transform(data[numeric_cols])
+    def _transform(df: pd.DataFrame) -> pd.DataFrame:
+        out = df[["date"]].copy()
+        out[features] = scaler.transform(df[features])
+        out[target] = df[target].to_numpy()
+        return out
 
-    return data
+    return _transform(train), _transform(test), scaler
 
 
-def main():
-    """Executa a engenhência de características
-    nos dados de treinamento e teste."""
-    configure_logging()
-    logging.info("Feature Selection")
-    feature_selection = get_params("feature_selection")
-    feature_selection_path = feature_selection["path"]
-    train_path = feature_selection_path["train_path"]
-    test_path = feature_selection_path["test_path"]
-    train_out_path = feature_selection_path["train_out_path"]
-    test_out_path = feature_selection_path["test_out_path"]
+def main() -> None:
+    params = load_params()
+    paths = params["paths"]
 
-    train_data, test_data = check_data_load(train_path, test_path)
+    train = pd.read_csv(paths["train"])
+    test = pd.read_csv(paths["test"])
+    train_out, test_out, scaler = build_features(
+        train, test, params["features"], params["target"]
+    )
 
-    processed_train_data = feature_engineering(train_data)
-    processed_test_data = feature_engineering(test_data)
-
-    save_data(processed_train_data, train_out_path)
-    save_data(processed_test_data, test_out_path)
+    save_csv(train_out, paths["train_features"])
+    save_csv(test_out, paths["test_features"])
+    Path(paths["scaler"]).parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(scaler, paths["scaler"])
+    print(f"{len(params['features'])} features scaled")
 
 
 if __name__ == "__main__":
